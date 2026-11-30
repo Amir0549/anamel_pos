@@ -30,6 +30,10 @@ class ProductVariantDao {
       throw ArgumentError('Sale price cannot be negative.');
     }
 
+    if (variant.discountPrice != null && variant.discountPrice! < 0) {
+      throw ArgumentError('Discount price cannot be negative.');
+    }
+
     if (variant.purchasePrice < 0) {
       throw ArgumentError('Purchase price cannot be negative.');
     }
@@ -48,6 +52,7 @@ class ProductVariantDao {
         'product_id': productId,
         'age': age,
         'sale_price': variant.salePrice,
+        'discount_price': variant.discountPrice,
         'purchase_price': variant.purchasePrice,
         'size_type': variant.sizeType?.databaseValue,
         'value_from': variant.valueFrom,
@@ -104,6 +109,10 @@ class ProductVariantDao {
       throw ArgumentError('Sale price cannot be negative.');
     }
 
+    if (variant.discountPrice != null && variant.discountPrice! < 0) {
+      throw ArgumentError('Discount price cannot be negative.');
+    }
+
     if (variant.purchasePrice < 0) {
       throw ArgumentError('Purchase price cannot be negative.');
     }
@@ -122,6 +131,7 @@ class ProductVariantDao {
       SET
         age = ?,
         sale_price = ?,
+        discount_price = ?,
         purchase_price = ?,
         updated_at = CURRENT_TIMESTAMP,
         size_type = ?,
@@ -132,6 +142,7 @@ class ProductVariantDao {
       [
         age,
         variant.salePrice,
+        variant.discountPrice,
         variant.purchasePrice,
         variant.sizeType?.databaseValue,
         variant.valueFrom,
@@ -381,6 +392,7 @@ class ProductVariantDao {
       id: map['id'] as int,
       age: map['age'] as String,
       salePrice: (map['sale_price'] as num).toDouble(),
+      discountPrice: (map['discount_price'] as num?)?.toDouble(),
       purchasePrice: (map['purchase_price'] as num).toDouble(),
       colors: colors,
       sizeType: VariantSizeType.fromDatabase(

@@ -79,7 +79,7 @@ class _CartPanelState extends State<CartPanel> {
       return _editedPrices[index]!;
     }
 
-    return widget.cart[index].salePrice;
+    return widget.cart[index].effectiveSalePrice;
   }
 
   double get _subtotal {
@@ -600,12 +600,16 @@ class _CartPanelState extends State<CartPanel> {
                                   Row(
                                     children: [
                                       if (p.variants.isNotEmpty)
-                                        Text(
-                                          p.variants.first.age,
-                                          style: const TextStyle(
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.w600,
-                                            color: AnamelColors.brown,
+                                        Flexible(
+                                          child: Text(
+                                            p.variants.first.age,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w600,
+                                              color: AnamelColors.brown,
+                                            ),
                                           ),
                                         ),
                                       if (p.variants.isNotEmpty &&
@@ -634,13 +638,17 @@ class _CartPanelState extends State<CartPanel> {
                                           ),
                                         ),
                                         const SizedBox(width: 4),
-                                        Text(
-                                          p.variants.first.colors.first
-                                              .colorName,
-                                          style: const TextStyle(
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.w600,
-                                            color: AnamelColors.brown,
+                                        Flexible(
+                                          child: Text(
+                                            p.variants.first.colors.first
+                                                .colorName,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w600,
+                                              color: AnamelColors.brown,
+                                            ),
                                           ),
                                         ),
                                       ],
@@ -693,6 +701,19 @@ class _CartPanelState extends State<CartPanel> {
                                         style: const TextStyle(
                                           fontSize: 8,
                                           color: AnamelColors.sand,
+                                        ),
+                                      )
+                                    else if (p.hasDiscount)
+                                      Text(
+                                        '${p.salePrice.round()} دج',
+                                        style: TextStyle(
+                                          fontSize: 9,
+                                          color: AnamelColors.brown
+                                              .withValues(alpha: 0.55),
+                                          decoration:
+                                              TextDecoration.lineThrough,
+                                          decorationColor: AnamelColors.brown
+                                              .withValues(alpha: 0.55),
                                         ),
                                       ),
                                   ],

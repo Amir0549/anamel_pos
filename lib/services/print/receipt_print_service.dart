@@ -108,8 +108,6 @@ class ReceiptPrintService {
   static const String defaultWebsiteUrl =
       'https://amir0549.github.io/anamel_links/';
   static const String phoneNumber = '0794 01 81 77';
-  static const String storeAddress =
-      'فيستيفال سيتي، الطابق الثاني، طريق بسكرة، باتنة';
   static const String defaultPrinterName = 'XPrinter XP-350B';
 
   /// تحميل خط عربي محلي
@@ -385,40 +383,37 @@ class ReceiptPrintService {
     List<dynamic>? items,
   }) {
     // المساحة الثابتة تشمل بيانات الفاتورة والجدول والملخص ورسالة الشكر
-    // وقسم التواصل ورمز QR والمسافات بينها.
-    final fixedContentMm = isRoll58 ? 142.0 : 158.0;
+    // ورقم الهاتف وبجانبه رمز QR الصغير والمسافات بينها.
+    final fixedContentMm = isRoll58 ? 108.0 : 120.0;
 
     // مساحة الشعار تُضاف مرة واحدة فقط.
     final logoHeightMm =
         hasLogo ? (isRoll58 ? 48.0 : 60.0) : (isRoll58 ? 25.0 : 30.0);
 
-    // حساب ارتفاع كل صف حسب طول اسم المنتج والعمر؛ الأسماء الطويلة
+    // حساب ارتفاع كل صف حسب طول اسم المنتج والحجم؛ الأسماء الطويلة
     // قد تلتف إلى أكثر من سطر داخل عمود المنتج.
     final charactersPerLine = isRoll58 ? 13 : 20;
     final normalLineHeightMm = isRoll58 ? 3.8 : 4.0;
     final itemRowsHeightMm = items == null
-        ? itemCount * (isRoll58 ? 9.0 : 8.0)
+        ? itemCount * (isRoll58 ? 6.0 : 6.0)
         : items.fold<double>(0.0, (total, item) {
             final productName = item.productName?.toString() ?? '';
             final variantAge = item.variantAge?.toString().trim() ?? '';
+            final combinedLength = productName.length +
+                (variantAge.isEmpty ? 0 : variantAge.length + 3);
 
-            final productLines = productName.isEmpty
+            final lineCount = combinedLength == 0
                 ? 1
-                : (productName.length / charactersPerLine).ceil();
+                : (combinedLength / charactersPerLine).ceil();
 
-            final variantLines = variantAge.isEmpty
-                ? 0
-                : (variantAge.length / charactersPerLine).ceil();
-
-            final lineCount = productLines + variantLines;
             final rowHeight =
                 (lineCount * normalLineHeightMm) + (isRoll58 ? 1.8 : 2.0);
 
             return total + rowHeight;
           });
 
-    // هامش سفلي قصير بعد رابط الموقع وQR لتسهيل قص الورقة.
-    const bottomSafetyMm = 10.0;
+    // هامش سفلي قصير بعد رسالة الشكر لتسهيل قص الورقة.
+    const bottomSafetyMm = 8.0;
 
     return fixedContentMm + logoHeightMm + itemRowsHeightMm + bottomSafetyMm;
   }
@@ -431,7 +426,6 @@ class ReceiptPrintService {
   }) async {
     final targetUrl = websiteUrl ?? defaultWebsiteUrl;
     final phone = phoneNumber;
-    final address = storeAddress;
     final fonts = await _loadCairoFonts();
     final logo = await _loadLogo();
 
@@ -460,7 +454,6 @@ class ReceiptPrintService {
       paperSize: paperSize,
       websiteUrl: targetUrl,
       phone: phone,
-      address: address,
       logo: logo,
       isRoll: isRoll,
       isRoll58: isRoll58,
@@ -551,7 +544,6 @@ class ReceiptPrintService {
     required bool isRoll,
     required bool isRoll58,
     required String phone,
-    required String address,
   }) {
     final createdAt = sale.createdAt;
     final formattedDate =
@@ -560,7 +552,7 @@ class ReceiptPrintService {
     final customerDisplayName =
         (sale.customerName != null && sale.customerName!.trim().isNotEmpty)
             ? sale.customerName!.trim()
-            : 'زبون عام';
+            : "";
 
     // أحجام الخطوط المناسبة للمقاس
     final titleFontSize = isRoll ? (isRoll58 ? 14.0 : 16.0) : 22.0;
@@ -569,7 +561,7 @@ class ReceiptPrintService {
     final headerCellFontSize = isRoll ? (isRoll58 ? 8.0 : 9.0) : 10.5;
     final itemFontSize = isRoll ? (isRoll58 ? 8.0 : 8.5) : 10.0;
     final totalFontSize = isRoll ? (isRoll58 ? 11.0 : 13.0) : 15.0;
-    final qrSize = isRoll ? (isRoll58 ? 52.0 : 66.0) : 85.0;
+    final qrSize = isRoll ? (isRoll58 ? 28.0 : 34.0) : 44.0;
     final logoSize = isRoll ? (isRoll58 ? 48.0 : 60.0) : 75.0;
 
     return pw.Directionality(
@@ -642,24 +634,51 @@ class ReceiptPrintService {
           pw.SizedBox(height: 4),
 
           // ==========================================================
-          // 2. بيانات المتجر: رقم الهاتف والعنوان
+          // 2. رقم الهاتف وبجانبه رمز QR صغير
           // ==========================================================
           pw.Container(
             width: double.infinity,
             padding: const pw.EdgeInsets.symmetric(vertical: 2),
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
+            child: pw.Row(
+              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: pw.CrossAxisAlignment.center,
               children: [
-                _buildInfoRow(
-                  label: 'رقم الهاتف:',
-                  value: phone,
-                  fontSize: bodyFontSize,
+                pw.Expanded(
+                  child: pw.Wrap(
+                    crossAxisAlignment: pw.WrapCrossAlignment.center,
+                    children: [
+                      pw.Text(
+                        'رقم الهاتف: ',
+                        style: pw.TextStyle(
+                          fontSize: bodyFontSize,
+                          color: PdfColors.grey800,
+                        ),
+                      ),
+                      pw.Text(
+                        phone,
+                        style: pw.TextStyle(
+                          fontSize: bodyFontSize,
+                          fontWeight: pw.FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                pw.SizedBox(height: 2),
-                _buildInfoRow(
-                  label: 'العنوان:',
-                  value: address,
-                  fontSize: bodyFontSize,
+                pw.SizedBox(width: 6),
+                pw.Container(
+                  padding: const pw.EdgeInsets.all(2),
+                  decoration: const pw.BoxDecoration(
+                    color: PdfColors.white,
+                  ),
+                  child: pw.BarcodeWidget(
+                    barcode: pw.Barcode.qrCode(),
+                    data: websiteUrl,
+                    width: qrSize,
+                    height: qrSize,
+                    color: PdfColors.black,
+                    backgroundColor: PdfColors.white,
+                    drawText: false,
+                  ),
                 ),
               ],
             ),
@@ -694,12 +713,13 @@ class ReceiptPrintService {
                   fontSize: bodyFontSize,
                 ),
                 pw.SizedBox(height: 2),
-                _buildInfoRow(
-                  label: 'اسم الزبون:',
-                  value: customerDisplayName,
-                  fontSize: bodyFontSize,
-                  isBoldValue: true,
-                ),
+                if (customerDisplayName.isNotEmpty)
+                  _buildInfoRow(
+                    label: 'اسم الزبون:',
+                    value: customerDisplayName,
+                    fontSize: bodyFontSize,
+                    isBoldValue: true,
+                  ),
               ],
             ),
           ),
@@ -784,27 +804,26 @@ class ReceiptPrintService {
                   children: [
                     pw.Padding(
                       padding: const pw.EdgeInsets.symmetric(vertical: 3),
-                      child: pw.Column(
-                        crossAxisAlignment: pw.CrossAxisAlignment.start,
-                        children: [
-                          pw.Text(
-                            item.productName,
-                            style: pw.TextStyle(
-                              fontSize: itemFontSize,
-                              fontWeight: pw.FontWeight.bold,
-                            ),
-                            textAlign: pw.TextAlign.right,
+                      child: pw.RichText(
+                        textAlign: pw.TextAlign.right,
+                        text: pw.TextSpan(
+                          text: item.productName,
+                          style: pw.TextStyle(
+                            fontSize: itemFontSize,
+                            fontWeight: pw.FontWeight.bold,
                           ),
-                          if (hasVariant)
-                            pw.Text(
-                              item.variantAge.trim(),
-                              style: pw.TextStyle(
-                                fontSize: isRoll58 ? 6.5 : 7.5,
-                                color: PdfColors.grey700,
+                          children: [
+                            if (hasVariant)
+                              pw.TextSpan(
+                                text: ' (${item.variantAge.trim()})',
+                                style: pw.TextStyle(
+                                  fontSize: isRoll58 ? 6.5 : 7.5,
+                                  fontWeight: pw.FontWeight.normal,
+                                  color: PdfColors.grey700,
+                                ),
                               ),
-                              textAlign: pw.TextAlign.right,
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                     pw.Padding(
@@ -956,51 +975,6 @@ class ReceiptPrintService {
             'نسعد دائماً بزيارتكم ونتمنى لكم يوماً سعيداً',
             style: pw.TextStyle(
               fontSize: subtitleFontSize,
-              color: PdfColors.grey700,
-            ),
-            textAlign: pw.TextAlign.center,
-          ),
-
-          pw.SizedBox(height: 8),
-
-          // ==========================================================
-          // 7. للتواصل معنا وتحتها QR code لرابط الموقع
-          // ==========================================================
-          pw.Text(
-            'للتواصل معنا',
-            style: pw.TextStyle(
-              fontSize: isRoll ? (isRoll58 ? 8.5 : 9.5) : 11.0,
-              fontWeight: pw.FontWeight.bold,
-              color: PdfColors.brown900,
-            ),
-            textAlign: pw.TextAlign.center,
-          ),
-          pw.SizedBox(height: 5),
-
-          // رمز الـ QR Code مع خلفية بيضاء لسهولة المسح
-          pw.Center(
-            child: pw.Container(
-              padding: const pw.EdgeInsets.all(5),
-              decoration: const pw.BoxDecoration(
-                color: PdfColors.white,
-              ),
-              child: pw.BarcodeWidget(
-                barcode: pw.Barcode.qrCode(),
-                data: websiteUrl,
-                width: qrSize,
-                height: qrSize,
-                color: PdfColors.black,
-                backgroundColor: PdfColors.white,
-                drawText: false,
-              ),
-            ),
-          ),
-
-          pw.SizedBox(height: 4),
-          pw.Text(
-            websiteUrl,
-            style: pw.TextStyle(
-              fontSize: isRoll58 ? 6.5 : 7.5,
               color: PdfColors.grey700,
             ),
             textAlign: pw.TextAlign.center,

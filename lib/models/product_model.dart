@@ -57,8 +57,19 @@ class Product {
     return variants.map((v) => v.salePrice).reduce((a, b) => a < b ? a : b);
   }
 
+  bool get hasDiscount => variants.any((v) => v.hasDiscount);
+
+  double get effectiveSalePrice {
+    if (variants.isEmpty) return 0.0;
+    return variants
+        .map((v) => v.effectiveSalePrice)
+        .reduce((a, b) => a < b ? a : b);
+  }
+
+  double? get discountPrice => hasDiscount ? effectiveSalePrice : null;
+
   double get saleprice => salePrice;
-  double get totalPrice => salePrice;
+  double get totalPrice => effectiveSalePrice;
 
   List<String> get size => variants.map((v) => v.age).toList();
 
@@ -101,6 +112,7 @@ class ProductVariant {
   final String age;
 
   final double salePrice;
+  final double? discountPrice;
   final double purchasePrice;
   final List<ColorStock> colors;
 
@@ -117,6 +129,7 @@ class ProductVariant {
     required this.id,
     required this.age,
     required this.salePrice,
+    this.discountPrice,
     required this.purchasePrice,
     required this.colors,
     this.sizeType,
@@ -125,6 +138,13 @@ class ProductVariant {
   });
 
   int get totalStock => colors.fold(0, (total, color) => total + color.stock);
+
+  bool get hasDiscount =>
+      discountPrice != null &&
+      discountPrice! >= 0 &&
+      discountPrice! < salePrice;
+
+  double get effectiveSalePrice => hasDiscount ? discountPrice! : salePrice;
 
   /// هل تم إعداد بيانات القياس الرقمية بشكل كامل؟
   bool get hasConfiguredSize => sizeType != null && valueFrom != null;
@@ -146,6 +166,8 @@ class ProductVariant {
     int? id,
     String? age,
     double? salePrice,
+    double? discountPrice,
+    bool clearDiscountPrice = false,
     double? purchasePrice,
     List<ColorStock>? colors,
     VariantSizeType? sizeType,
@@ -157,6 +179,8 @@ class ProductVariant {
       id: id ?? this.id,
       age: age ?? this.age,
       salePrice: salePrice ?? this.salePrice,
+      discountPrice:
+          clearDiscountPrice ? null : (discountPrice ?? this.discountPrice),
       purchasePrice: purchasePrice ?? this.purchasePrice,
       colors: colors ?? this.colors,
       sizeType: clearSizeData ? null : (sizeType ?? this.sizeType),

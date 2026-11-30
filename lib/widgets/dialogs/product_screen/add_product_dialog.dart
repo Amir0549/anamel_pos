@@ -84,6 +84,7 @@ class _VariantItemModel {
   final TextEditingController ageController;
   final TextEditingController purchasePriceController;
   final TextEditingController salePriceController;
+  final TextEditingController discountPriceController;
   final TextEditingController valueFromController;
   final TextEditingController valueToController;
   final List<_ColorItemModel> colors;
@@ -95,6 +96,7 @@ class _VariantItemModel {
     String age = '',
     String purchasePrice = '',
     String salePrice = '',
+    String discountPrice = '',
     List<_ColorItemModel>? colors,
     this.isExpanded = true,
     this.sizeType,
@@ -103,6 +105,7 @@ class _VariantItemModel {
   })  : ageController = TextEditingController(text: age),
         purchasePriceController = TextEditingController(text: purchasePrice),
         salePriceController = TextEditingController(text: salePrice),
+        discountPriceController = TextEditingController(text: discountPrice),
         valueFromController = TextEditingController(text: valueFrom),
         valueToController = TextEditingController(text: valueTo),
         colors = colors ??
@@ -114,6 +117,7 @@ class _VariantItemModel {
     ageController.dispose();
     purchasePriceController.dispose();
     salePriceController.dispose();
+    discountPriceController.dispose();
     valueFromController.dispose();
     valueToController.dispose();
     for (final color in colors) {
@@ -205,6 +209,9 @@ class _AddProductDialogState extends State<AddProductDialog> {
             age: v.age,
             purchasePrice: v.purchasePrice.toStringAsFixed(0),
             salePrice: v.salePrice.toStringAsFixed(0),
+            discountPrice: v.discountPrice != null
+                ? v.discountPrice!.toStringAsFixed(0)
+                : '',
             colors: v.colors
                 .map(
                   (c) => _ColorItemModel(
@@ -235,6 +242,7 @@ class _AddProductDialogState extends State<AddProductDialog> {
             age: variant.age,
             purchasePrice: variant.purchasePrice.toString(),
             salePrice: variant.salePrice.toString(),
+            discountPrice: variant.discountPrice?.toString() ?? '',
             colors: variant.colors
                 .map(
                   (color) => _ColorItemModel(
@@ -550,6 +558,7 @@ class _AddProductDialogState extends State<AddProductDialog> {
               : '',
           purchasePrice: original.purchasePriceController.text,
           salePrice: original.salePriceController.text,
+          discountPrice: original.discountPriceController.text,
           colors: duplicatedColors,
           isExpanded: true,
         ),
@@ -655,6 +664,21 @@ class _AddProductDialogState extends State<AddProductDialog> {
         return;
       }
 
+      final discountText = v.discountPriceController.text.trim();
+      if (discountText.isNotEmpty) {
+        final discountPrice = double.tryParse(discountText);
+        if (discountPrice == null || discountPrice < 0) {
+          setState(() =>
+              _errorMessage = 'يرجى إدخال سعر خصم صحيح للمقاس "$age".');
+          return;
+        }
+        if (discountPrice >= salePrice) {
+          setState(() => _errorMessage =
+              'يجب أن يكون سعر الخصم أقل من سعر البيع للمقاس "$age".');
+          return;
+        }
+      }
+
       if (v.colors.isEmpty) {
         setState(() =>
             _errorMessage = 'يجب إضافة لون واحد على الأقل للمقاس "$age".');
@@ -725,12 +749,15 @@ class _AddProductDialogState extends State<AddProductDialog> {
           );
         }
 
+        final discountText = v.discountPriceController.text.trim();
         productVariants.add(
           ProductVariant(
             id: v.originalId,
             age: v.ageController.text.trim(),
             salePrice:
                 double.tryParse(v.salePriceController.text.trim()) ?? 0.0,
+            discountPrice:
+                discountText.isEmpty ? null : double.tryParse(discountText),
             purchasePrice:
                 double.tryParse(v.purchasePriceController.text.trim()) ?? 0.0,
             colors: colors,
@@ -1730,6 +1757,24 @@ class _AddProductDialogState extends State<AddProductDialog> {
                               controller: variant.salePriceController,
                               hint: 'مثال: 2200',
                               icon: Icons.sell_outlined,
+                              isNumber: true,
+                              onChanged: (_) => setState(() {}),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        flex: 2,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _buildFieldLabel('سعر الخصم (دج)'),
+                            const SizedBox(height: 6),
+                            _buildTextField(
+                              controller: variant.discountPriceController,
+                              hint: 'اختياري',
+                              icon: Icons.local_offer_outlined,
                               isNumber: true,
                               onChanged: (_) => setState(() {}),
                             ),

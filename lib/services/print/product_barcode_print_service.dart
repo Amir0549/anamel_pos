@@ -102,7 +102,27 @@ class ProductBarcodePrintService {
         (variant?.salePrice ??
             (product.variants.isNotEmpty ? product.salePrice : 0.0));
 
-    final String priceText = customPriceText ?? formatPrice(effectivePrice);
+    final double? discountPrice = variant?.discountPrice;
+
+    final bool hasDiscount = customPrice == null &&
+        customPriceText == null &&
+        discountPrice != null &&
+        discountPrice > 0 &&
+        discountPrice < effectivePrice;
+
+    debugPrint('========== BARCODE PRICE DEBUG ==========');
+    debugPrint('Variant: ${variant?.age}');
+    debugPrint('Sale Price: ${variant?.salePrice}');
+    debugPrint('Discount Price: ${variant?.discountPrice}');
+    debugPrint('Effective Price: $effectivePrice');
+    debugPrint('Has Discount: $hasDiscount');
+    debugPrint('=========================================');
+
+    final String priceText = customPriceText ??
+        formatPrice(hasDiscount ? discountPrice : effectivePrice);
+
+    final String? originalPriceText =
+        hasDiscount ? formatPrice(effectivePrice) : null;
 
     final String displayName = variant != null && variant.age.trim().isNotEmpty
         ? '${product.name} (${variant.age})'
@@ -114,6 +134,7 @@ class ProductBarcodePrintService {
       productName: displayName,
       barcodeValue: barcodeValue,
       priceText: priceText,
+      originalPriceText: originalPriceText,
       sideOnRight: sideOnRight,
       labelSize: labelSize,
     );
@@ -198,6 +219,7 @@ class ProductBarcodePrintService {
     required String productName,
     required String barcodeValue,
     required String priceText,
+    String? originalPriceText,
     String brandName = 'أنامل',
     bool sideOnRight = true,
     ProductLabelSize labelSize = ProductLabelSize.mm40x20,
@@ -353,24 +375,41 @@ class ProductBarcodePrintService {
     // 6. السعر
     // ---------------------------------------------------------------------------
 
+    final bool hasDiscount = originalPriceText != null;
+
+    final double priceFontSize = hasDiscount ? 20 : 27;
+
     final pricePainter = TextPainter(
       text: TextSpan(
-        text: priceText,
-        style: const TextStyle(
-          fontFamily: 'Cairo',
-          fontSize: 27,
-          fontWeight: FontWeight.w900,
-          color: Colors.black,
-        ),
+        children: [
+          if (hasDiscount)
+            TextSpan(
+              text: '$originalPriceText  ',
+              style: const TextStyle(
+                fontFamily: 'Cairo',
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
+                color: Colors.black,
+                decoration: TextDecoration.lineThrough,
+              ),
+            ),
+          TextSpan(
+            text: priceText,
+            style: TextStyle(
+              fontFamily: 'Cairo',
+              fontSize: priceFontSize,
+              fontWeight: FontWeight.w900,
+              color: Colors.black,
+            ),
+          ),
+        ],
       ),
       textDirection: TextDirection.rtl,
       textAlign: TextAlign.center,
       maxLines: 1,
     );
 
-    pricePainter.layout(
-      maxWidth: innerWidth,
-    );
+    pricePainter.layout(maxWidth: innerWidth);
 
     // ---------------------------------------------------------------------------
     // توزيع رأسي مختلف حسب حجم الملصق

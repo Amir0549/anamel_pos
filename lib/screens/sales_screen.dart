@@ -113,7 +113,7 @@ class _SalesScreenState extends State<SalesScreen> {
   }
 
   double _priceForItem(int index) {
-    return _editedPrices[index] ?? widget.cart[index].salePrice;
+    return _editedPrices[index] ?? widget.cart[index].effectiveSalePrice;
   }
 
   // ============================================================
@@ -260,13 +260,15 @@ class _SalesScreenState extends State<SalesScreen> {
 
     if (product.variants.isNotEmpty) {
       return product.variants.any((v) {
-        if (_minPrice != null && v.salePrice < _minPrice!) return false;
-        if (_maxPrice != null && v.salePrice > _maxPrice!) return false;
+        final price = v.effectiveSalePrice;
+        if (_minPrice != null && price < _minPrice!) return false;
+        if (_maxPrice != null && price > _maxPrice!) return false;
         return true;
       });
     } else {
-      if (_minPrice != null && product.salePrice < _minPrice!) return false;
-      if (_maxPrice != null && product.salePrice > _maxPrice!) return false;
+      final price = product.effectiveSalePrice;
+      if (_minPrice != null && price < _minPrice!) return false;
+      if (_maxPrice != null && price > _maxPrice!) return false;
       return true;
     }
   }

@@ -12,7 +12,7 @@ class AnamelDatabase {
   static const String _databaseName = 'anamel.db';
 
   /// يجب رفع هذا الرقم عند أي تغيير مستقبلي في بنية قاعدة البيانات.
-  static const int _databaseVersion = 3;
+  static const int _databaseVersion = 4;
 
   Database? _database;
 
@@ -156,6 +156,7 @@ class AnamelDatabase {
         value_to REAL,
 
         sale_price REAL NOT NULL DEFAULT 0 CHECK(sale_price >= 0),
+        discount_price REAL CHECK(discount_price IS NULL OR discount_price >= 0),
         purchase_price REAL NOT NULL DEFAULT 0 CHECK(purchase_price >= 0),
 
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -260,6 +261,21 @@ class AnamelDatabase {
         CREATE INDEX IF NOT EXISTS idx_product_variants_size_range
         ON product_variants(size_type, value_from, value_to);
       ''');
+    }
+
+    // -------------------------------------------------------------------------
+    // VERSION 4
+    //
+    // إضافة عمود سعر الخصم الاختياري للمتغيرات.
+    // -------------------------------------------------------------------------
+
+    if (oldVersion < 4) {
+      await _addColumnIfMissing(
+        db,
+        'product_variants',
+        'discount_price',
+        'REAL',
+      );
     }
   }
 

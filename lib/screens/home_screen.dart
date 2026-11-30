@@ -43,7 +43,8 @@ class _POSHomeState extends State<POSHome> {
     }
   }
 
-  double get total => cart.fold(0, (sum, p) => sum + p.salePrice);
+  double get total =>
+      cart.fold(0, (sum, p) => sum + p.effectiveSalePrice);
 
   void addToCart(Product product) {
     final variant = product.variants.isNotEmpty ? product.variants.first : null;

@@ -108,6 +108,7 @@ class _ProductVariantSelectionDialogState
           id: variant.id,
           age: variant.age,
           salePrice: variant.salePrice,
+          discountPrice: variant.discountPrice,
           purchasePrice: variant.purchasePrice,
           colors: color != null
               ? [color]
@@ -406,13 +407,32 @@ class _ProductVariantSelectionDialogState
                     color: AnamelColors.sageDark,
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Text(
-                    '${variant.salePrice.toStringAsFixed(0)} دج',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                    ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (variant.hasDiscount) ...[
+                        Text(
+                          '${variant.salePrice.toStringAsFixed(0)} دج',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white.withValues(alpha: 0.75),
+                            decoration: TextDecoration.lineThrough,
+                            decorationColor:
+                                Colors.white.withValues(alpha: 0.75),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      Text(
+                        '${variant.effectiveSalePrice.toStringAsFixed(0)} دج',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -711,8 +731,8 @@ class _ProductVariantSelectionDialogState
                       const SizedBox(height: 2),
                       Text(
                         canAdd
-                            ? 'السعر: ${_selectedVariant!.salePrice.toStringAsFixed(0)} دج${_selectedColorStock != null ? ' | المتبقي: $remainingSelectedStock قطعة' : ''}${inCartSelectedCount > 0 ? ' (في السلة: $inCartSelectedCount)' : ''}'
-                            : 'السعر: ${_selectedVariant!.salePrice.toStringAsFixed(0)} دج | ${inCartSelectedCount > 0 ? 'تمت إضافة كامل المخزون المتوفر ($inCartSelectedCount) إلى السلة' : 'هذا الصنف غير متوفر حالياً في المخزون'}',
+                            ? 'السعر: ${_selectedVariant!.effectiveSalePrice.toStringAsFixed(0)} دج${_selectedColorStock != null ? ' | المتبقي: $remainingSelectedStock قطعة' : ''}${inCartSelectedCount > 0 ? ' (في السلة: $inCartSelectedCount)' : ''}'
+                            : 'السعر: ${_selectedVariant!.effectiveSalePrice.toStringAsFixed(0)} دج | ${inCartSelectedCount > 0 ? 'تمت إضافة كامل المخزون المتوفر ($inCartSelectedCount) إلى السلة' : 'هذا الصنف غير متوفر حالياً في المخزون'}',
                         style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w600,
@@ -785,7 +805,7 @@ class _ProductVariantSelectionDialogState
               !hasSelection
                   ? 'إضافة إلى السلة'
                   : (canAdd
-                      ? 'إضافة إلى السلة (${_selectedVariant!.salePrice.toStringAsFixed(0)} دج)'
+                      ? 'إضافة إلى السلة (${_selectedVariant!.effectiveSalePrice.toStringAsFixed(0)} دج)'
                       : (inCartSelectedCount > 0
                           ? 'الكمية كلها بالسلة'
                           : 'نفذ المخزون')),

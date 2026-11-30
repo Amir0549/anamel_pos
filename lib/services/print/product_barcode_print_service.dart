@@ -98,11 +98,16 @@ class ProductBarcodePrintService {
       throw Exception('المنتج "${product.name}" لا يملك باركود.');
     }
 
+    // إذا لم يتم تمرير العمر وكان للمنتج عمر واحد فقط، نعتمد سعره وتخفيضه.
+    // أما إذا تعددت الأعمار فيجب على المستدعي تحديد العمر المطلوب.
+    final ProductVariant? priceVariant = variant ??
+        (product.variants.length == 1 ? product.variants.first : null);
+
     final double effectivePrice = customPrice ??
-        (variant?.salePrice ??
+        (priceVariant?.salePrice ??
             (product.variants.isNotEmpty ? product.salePrice : 0.0));
 
-    final double? discountPrice = variant?.discountPrice;
+    final double? discountPrice = priceVariant?.discountPrice;
 
     final bool hasDiscount = customPrice == null &&
         customPriceText == null &&
@@ -110,23 +115,13 @@ class ProductBarcodePrintService {
         discountPrice > 0 &&
         discountPrice < effectivePrice;
 
-    debugPrint('========== BARCODE PRICE DEBUG ==========');
-    debugPrint('Variant: ${variant?.age}');
-    debugPrint('Sale Price: ${variant?.salePrice}');
-    debugPrint('Discount Price: ${variant?.discountPrice}');
-    debugPrint('Effective Price: $effectivePrice');
-    debugPrint('Has Discount: $hasDiscount');
-    debugPrint('=========================================');
-
     final String priceText = customPriceText ??
         formatPrice(hasDiscount ? discountPrice : effectivePrice);
 
     final String? originalPriceText =
         hasDiscount ? formatPrice(effectivePrice) : null;
 
-    final String displayName = variant != null && variant.age.trim().isNotEmpty
-        ? '${product.name} (${variant.age})'
-        : product.name;
+    final String displayName = product.name;
 
     await _loadCairoFont();
 
@@ -377,22 +372,31 @@ class ProductBarcodePrintService {
 
     final bool hasDiscount = originalPriceText != null;
 
-    final double priceFontSize = hasDiscount ? 20 : 27;
+    final bool isLargeLabel = labelSize == ProductLabelSize.mm45x35;
+
+    // عند وجود تخفيض: السعر القديم في سطر علوي والسعر الجديد تحته.
+    final double priceFontSize = hasDiscount ? (isLargeLabel ? 36 : 30) : 27;
+    final double originalPriceFontSize = 20;
 
     final pricePainter = TextPainter(
       text: TextSpan(
         children: [
-          if (hasDiscount)
+          if (hasDiscount) ...[
             TextSpan(
-              text: '$originalPriceText  ',
-              style: const TextStyle(
+              text: originalPriceText,
+              style: TextStyle(
                 fontFamily: 'Cairo',
-                fontSize: 15,
-                fontWeight: FontWeight.w500,
+                fontSize: originalPriceFontSize,
+                fontWeight: FontWeight.w700,
                 color: Colors.black,
+                height: 1.1,
                 decoration: TextDecoration.lineThrough,
+                decorationColor: Colors.black,
+                decorationThickness: 2,
               ),
             ),
+            const TextSpan(text: '\n'),
+          ],
           TextSpan(
             text: priceText,
             style: TextStyle(
@@ -400,13 +404,14 @@ class ProductBarcodePrintService {
               fontSize: priceFontSize,
               fontWeight: FontWeight.w900,
               color: Colors.black,
+              height: hasDiscount ? 1.1 : null,
             ),
           ),
         ],
       ),
       textDirection: TextDirection.rtl,
       textAlign: TextAlign.center,
-      maxLines: 1,
+      maxLines: hasDiscount ? 2 : 1,
     );
 
     pricePainter.layout(maxWidth: innerWidth);
@@ -414,8 +419,6 @@ class ProductBarcodePrintService {
     // ---------------------------------------------------------------------------
     // توزيع رأسي مختلف حسب حجم الملصق
     // ---------------------------------------------------------------------------
-
-    final bool isLargeLabel = labelSize == ProductLabelSize.mm45x35;
 
     double priceY;
     double barcodeY;
@@ -428,26 +431,26 @@ class ProductBarcodePrintService {
       // نستغل الارتفاع الإضافي بتوزيع العناصر على كامل المساحة.
       // ---------------------------------------------------------
 
-      priceY = 10;
+      priceY = hasDiscount ? 4 : 10;
 
-      barcodeY = 82;
+      barcodeY = 90;
 
       barcodeHeight = 65;
 
-      nameAreaTop = 170;
+      nameAreaTop = 174;
     } else {
       // ---------------------------------------------------------
       // 40 × 20
-      // التصميم المضغوط القديم.
+      // عند وجود تخفيض ننزل الباركود قليلاً لإفساح المجال لسطري السعر.
       // ---------------------------------------------------------
 
       priceY = 1;
 
-      barcodeY = 43;
+      barcodeY = hasDiscount ? 65 : 49;
 
-      barcodeHeight = 42;
+      barcodeHeight = hasDiscount ? 40 : 42;
 
-      nameAreaTop = barcodeY + barcodeHeight + 6;
+      nameAreaTop = barcodeY + barcodeHeight + (hasDiscount ? 3 : 6);
     }
 
     // ---------------------------------------------------------------------------

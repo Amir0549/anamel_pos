@@ -427,62 +427,31 @@ class ProductDetailsDialog extends StatelessWidget {
                     color: AnamelColors.brown,
                   ),
                   onPressed: () async {
-                    final selectedSize = await showDialog<ProductLabelSize>(
+                    final options = await showDialog<_PrintOptions>(
                       context: context,
-                      builder: (ctx) {
-                        return Directionality(
-                          textDirection: TextDirection.rtl,
-                          child: AlertDialog(
-                            backgroundColor: AnamelColors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(22),
-                            ),
-                            title: const Text(
-                              'اختر حجم الملصق',
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w800,
-                                color: AnamelColors.brown,
-                              ),
-                            ),
-                            content: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                _buildLabelSizeOption(
-                                  ctx,
-                                  size: ProductLabelSize.mm40x20,
-                                  title: '40 × 20 مم',
-                                  subtitle: 'ملصق صغير',
-                                ),
-                                const SizedBox(height: 10),
-                                _buildLabelSizeOption(
-                                  ctx,
-                                  size: ProductLabelSize.mm45x35,
-                                  title: '50 × 30 مم',
-                                  subtitle: 'ملصق كبير',
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
+                      builder: (ctx) => Directionality(
+                        textDirection: TextDirection.rtl,
+                        child: _PrintLabelDialog(product: product),
+                      ),
                     );
 
                     // المستخدم أغلق نافذة الاختيار
-                    if (selectedSize == null) return;
+                    if (options == null) return;
 
                     try {
                       await ProductBarcodePrintService.printProduct(
                         product,
-                        labelSize: selectedSize,
+                        variant: options.variant,
+                        labelSize: options.labelSize,
+                        copies: options.copies,
                       );
 
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
+                          SnackBar(
                             content: Text(
-                              'تم إرسال أمر طباعة الباركود بنجاح',
-                              style: TextStyle(
+                              'تم إرسال أمر الطباعة بنجاح (عدد الملصقات: ${options.copies})',
+                              style: const TextStyle(
                                 fontFamily: 'Cairo',
                               ),
                             ),
@@ -559,50 +528,266 @@ class ProductDetailsDialog extends StatelessWidget {
             ),
     );
   }
+}
 
-  Widget _buildLabelSizeOption(
-    BuildContext context, {
-    required ProductLabelSize size,
+// ─────────────────────────────────────────────────────────────
+// Print Options Dialog
+// ─────────────────────────────────────────────────────────────
+
+class _PrintOptions {
+  final ProductVariant? variant;
+  final ProductLabelSize labelSize;
+  final int copies;
+
+  const _PrintOptions({
+    required this.variant,
+    required this.labelSize,
+    required this.copies,
+  });
+}
+
+class _PrintLabelDialog extends StatefulWidget {
+  final Product product;
+
+  const _PrintLabelDialog({required this.product});
+
+  @override
+  State<_PrintLabelDialog> createState() => _PrintLabelDialogState();
+}
+
+class _PrintLabelDialogState extends State<_PrintLabelDialog> {
+  static const int _maxCopies = 999;
+
+  final TextEditingController _copiesController =
+      TextEditingController(text: '1');
+
+  ProductVariant? _variant;
+  ProductLabelSize _labelSize = ProductLabelSize.mm45x35;
+
+  /// صفر يعني أن القيمة المكتوبة غير صالحة.
+  int get _copies {
+    final value = int.tryParse(_copiesController.text) ?? 0;
+    return value >= 1 && value <= _maxCopies ? value : 0;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+
+    if (widget.product.variants.isNotEmpty) {
+      _variant = widget.product.variants.first;
+    }
+  }
+
+  @override
+  void dispose() {
+    _copiesController.dispose();
+    super.dispose();
+  }
+
+  void _setCopies(int value) {
+    final text = value.clamp(1, _maxCopies).toString();
+
+    setState(() {
+      _copiesController.value = TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: text.length),
+      );
+    });
+  }
+
+  void _submit() {
+    if (_copies == 0) return;
+
+    Navigator.pop(
+      context,
+      _PrintOptions(
+        variant: _variant,
+        labelSize: _labelSize,
+        copies: _copies,
+      ),
+    );
+  }
+
+  /// نص السعر كما سيظهر على الملصق.
+  String _priceLabel(ProductVariant variant) {
+    final discount = variant.discountPrice;
+    final sale = ProductBarcodePrintService.formatPrice(variant.salePrice);
+
+    if (discount != null && discount > 0 && discount < variant.salePrice) {
+      return '${ProductBarcodePrintService.formatPrice(discount)} '
+          'بعد التخفيض (بدلاً من $sale)';
+    }
+
+    return sale;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AnamelColors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(22),
+      ),
+      title: const Text(
+        'طباعة الملصقات',
+        style: TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.w800,
+          color: AnamelColors.brown,
+        ),
+      ),
+      content: SizedBox(
+        width: 380,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // العمر (يحدد السعر والتخفيض)
+              if (widget.product.variants.isNotEmpty) ...[
+                _sectionTitle('العمر'),
+                for (final variant in widget.product.variants) ...[
+                  _buildOption(
+                    selected: identical(_variant, variant),
+                    title: variant.age,
+                    subtitle: _priceLabel(variant),
+                    onTap: () => setState(() => _variant = variant),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                const SizedBox(height: 8),
+              ],
+
+              // حجم الملصق
+              _sectionTitle('حجم الملصق'),
+              for (final size in ProductLabelSize.values) ...[
+                _buildOption(
+                  selected: _labelSize == size,
+                  title: size.displayName,
+                  subtitle: size == ProductLabelSize.mm40x20
+                      ? 'ملصق صغير'
+                      : 'ملصق كبير',
+                  onTap: () => setState(() => _labelSize = size),
+                ),
+                const SizedBox(height: 8),
+              ],
+              const SizedBox(height: 8),
+
+              // عدد الملصقات
+              _sectionTitle('عدد الملصقات'),
+              Row(
+                children: [
+                  IconButton(
+                    tooltip: 'إنقاص',
+                    onPressed:
+                        _copies > 1 ? () => _setCopies(_copies - 1) : null,
+                    icon: const Icon(Icons.remove_circle_outline),
+                  ),
+                  Expanded(
+                    child: TextField(
+                      controller: _copiesController,
+                      keyboardType: TextInputType.number,
+                      textAlign: TextAlign.center,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(3),
+                      ],
+                      decoration: InputDecoration(
+                        isDense: true,
+                        errorText:
+                            _copies == 0 ? 'أدخل عدداً بين 1 و 999' : null,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onChanged: (_) => setState(() {}),
+                      onSubmitted: (_) => _submit(),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'زيادة',
+                    onPressed: _copies < _maxCopies
+                        ? () => _setCopies(_copies + 1)
+                        : null,
+                    icon: const Icon(Icons.add_circle_outline),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final count in const [5, 10, 20, 50])
+                    ActionChip(
+                      label: Text('$count'),
+                      onPressed: () => _setCopies(count),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('إلغاء'),
+        ),
+        FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: AnamelColors.sageDark,
+          ),
+          onPressed: _copies == 0 ? null : _submit,
+          icon: const Icon(Icons.print_outlined, size: 18),
+          label: const Text('طباعة'),
+        ),
+      ],
+    );
+  }
+
+  Widget _sectionTitle(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          color: AnamelColors.brown,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOption({
+    required bool selected,
     required String title,
     required String subtitle,
+    required VoidCallback onTap,
   }) {
     return InkWell(
-      borderRadius: BorderRadius.circular(16),
-      onTap: () {
-        Navigator.pop(context, size);
-      },
+      borderRadius: BorderRadius.circular(14),
+      onTap: onTap,
       child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: AnamelColors.ivory,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: AnamelColors.border,
+            color: selected ? AnamelColors.sageDark : AnamelColors.border,
+            width: selected ? 2 : 1,
           ),
         ),
         child: Row(
           children: [
-            Container(
-              width: size == ProductLabelSize.mm40x20 ? 52 : 64,
-              height: size == ProductLabelSize.mm40x20 ? 28 : 38,
-              decoration: BoxDecoration(
-                color: AnamelColors.white,
-                borderRadius: BorderRadius.circular(7),
-                border: Border.all(
-                  color: AnamelColors.sageDark,
-                  width: 1.5,
-                ),
-              ),
-              child: const Center(
-                child: Icon(
-                  Icons.local_offer_outlined,
-                  size: 18,
-                  color: AnamelColors.sageDark,
-                ),
-              ),
+            Icon(
+              selected ? Icons.radio_button_checked : Icons.radio_button_off,
+              size: 20,
+              color: AnamelColors.sageDark,
             ),
-            const SizedBox(width: 14),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -610,27 +795,21 @@ class ProductDetailsDialog extends StatelessWidget {
                   Text(
                     title,
                     style: const TextStyle(
-                      fontSize: 15,
+                      fontSize: 14,
                       fontWeight: FontWeight.w800,
                       color: AnamelColors.brown,
                     ),
                   ),
-                  const SizedBox(height: 3),
+                  const SizedBox(height: 2),
                   Text(
                     subtitle,
                     style: TextStyle(
                       fontSize: 12,
-                      color: AnamelColors.brown.withValues(
-                        alpha: 0.6,
-                      ),
+                      color: AnamelColors.brown.withValues(alpha: 0.7),
                     ),
                   ),
                 ],
               ),
-            ),
-            const Icon(
-              Icons.chevron_left_rounded,
-              color: AnamelColors.sageDark,
             ),
           ],
         ),

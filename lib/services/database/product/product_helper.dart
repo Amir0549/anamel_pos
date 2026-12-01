@@ -12,7 +12,7 @@ class AnamelDatabase {
   static const String _databaseName = 'anamel.db';
 
   /// يجب رفع هذا الرقم عند أي تغيير مستقبلي في بنية قاعدة البيانات.
-  static const int _databaseVersion = 4;
+  static const int _databaseVersion = 5;
 
   Database? _database;
 
@@ -100,6 +100,7 @@ class AnamelDatabase {
       CREATE TABLE products (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
         barcode TEXT UNIQUE,
 
         image1 TEXT,
@@ -275,6 +276,21 @@ class AnamelDatabase {
         'product_variants',
         'discount_price',
         'REAL',
+      );
+    }
+
+    // -------------------------------------------------------------------------
+    // VERSION 5
+    //
+    // إضافة وصف نصي اختياري للمنتجات.
+    // -------------------------------------------------------------------------
+
+    if (oldVersion < 5) {
+      await _addColumnIfMissing(
+        db,
+        'products',
+        'description',
+        "TEXT NOT NULL DEFAULT ''",
       );
     }
   }

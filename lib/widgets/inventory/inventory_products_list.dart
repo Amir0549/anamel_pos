@@ -395,7 +395,7 @@ class _VariantRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final variantStock = variant.totalStock;
     final totalVariantPurchase = variant.purchasePrice * variantStock;
-    final totalVariantSale = variant.salePrice * variantStock;
+    final totalVariantSale = variant.effectiveSalePrice * variantStock;
     final variantDiff = totalVariantSale - totalVariantPurchase;
 
     return Container(
@@ -512,7 +512,7 @@ class _VariantRow extends StatelessWidget {
           const SizedBox(width: 10),
           _PriceBox(
             title: 'سعر البيع:',
-            price: formatCurrency(variant.salePrice),
+            price: formatCurrency(variant.effectiveSalePrice),
             total: formatCurrency(totalVariantSale),
             backgroundColor: AnamelColors.sage.withValues(alpha: 0.16),
             titleColor: AnamelColors.sageDark,

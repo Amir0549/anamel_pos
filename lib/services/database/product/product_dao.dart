@@ -38,6 +38,7 @@ class ProductDao {
         'products',
         {
           'name': product.name.trim(),
+          'description': product.description.trim(),
           'barcode': barcodeValue.isEmpty ? null : barcodeValue,
           'image1': product.image1,
           'image2': product.image2,
@@ -88,6 +89,7 @@ class ProductDao {
         UPDATE products
         SET
           name = ?,
+          description = ?,
           barcode = ?,
           image1 = ?,
           image2 = ?,
@@ -98,6 +100,7 @@ class ProductDao {
         ''',
         [
           product.name.trim(),
+          product.description.trim(),
           barcodeValue.isEmpty ? null : barcodeValue,
           product.image1,
           product.image2,
@@ -439,6 +442,7 @@ class ProductDao {
     return Product(
       id: productId,
       name: productRow['name'] as String,
+      description: (productRow['description'] as String?) ?? '',
       barcode: (productRow['barcode'] as String?) ?? '',
       categoryIDs: categoryIDs,
       image1: (productRow['image1'] as String?) ?? '',

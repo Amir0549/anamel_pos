@@ -136,7 +136,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
   double _getProductTotalSale(Product product) {
     return product.variants.fold<double>(
       0.0,
-      (sum, variant) => sum + (variant.salePrice * variant.totalStock),
+      (sum, variant) => sum + (variant.effectiveSalePrice * variant.totalStock),
     );
   }
 

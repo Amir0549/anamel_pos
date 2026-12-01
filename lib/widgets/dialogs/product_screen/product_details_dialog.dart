@@ -142,6 +142,27 @@ class ProductDetailsDialog extends StatelessWidget {
                 ),
               ),
 
+              if (product.description.trim().isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AnamelColors.ivory,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AnamelColors.border),
+                  ),
+                  child: Text(
+                    product.description,
+                    style: const TextStyle(
+                      color: AnamelColors.brown,
+                      fontSize: 13,
+                      height: 1.5,
+                    ),
+                  ),
+                ),
+              ],
+
               const SizedBox(height: 16),
 
               // Barcode

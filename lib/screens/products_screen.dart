@@ -9,6 +9,32 @@ import 'package:anamel_pos/widgets/shared/product_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
+enum _MissingProductInfo {
+  description,
+  images,
+  numericSize,
+}
+
+enum _DiscountFilter {
+  all,
+  discounted,
+  noDiscount,
+}
+
+class _ProductsFilterSelection {
+  final Set<_MissingProductInfo> missingInfo;
+  final int minimumImageCount;
+  final bool outOfStockOnly;
+  final _DiscountFilter discountFilter;
+
+  const _ProductsFilterSelection({
+    required this.missingInfo,
+    required this.minimumImageCount,
+    required this.outOfStockOnly,
+    required this.discountFilter,
+  });
+}
+
 class ProductsScreen extends StatefulWidget {
   final List<Product>? products;
 
@@ -28,12 +54,16 @@ class _ProductsScreenState extends State<ProductsScreen> {
   List<Product> _products = [];
   bool _isLoading = true;
   String _searchQuery = '';
+  Set<_MissingProductInfo> _missingInfoFilters = {};
+  int _minimumImageCount = 1;
+  bool _outOfStockOnly = false;
+  _DiscountFilter _discountFilter = _DiscountFilter.all;
 
   void _onSearchChanged(String query) {
     final normalizedQuery = query.trim().toLowerCase();
     setState(() {
       _searchQuery = normalizedQuery;
-      _products = _filterProducts(_allProducts, normalizedQuery);
+      _applyFilters();
     });
   }
 
@@ -50,12 +80,220 @@ class _ProductsScreenState extends State<ProductsScreen> {
   }
 
   List<Product> _filterProducts(List<Product> products, String query) {
-    if (query.isEmpty) return products;
-
     return products.where((product) {
-      return product.name.toLowerCase().contains(query) ||
+      final matchesSearch = query.isEmpty ||
+          product.name.toLowerCase().contains(query) ||
           product.barcode.toLowerCase().contains(query);
+      final matchesMissingInfo = _missingInfoFilters.isEmpty ||
+          _missingInfoFilters.any((filter) {
+            switch (filter) {
+              case _MissingProductInfo.description:
+                return !product.hasDescription;
+              case _MissingProductInfo.images:
+                return product.imageCount < _minimumImageCount;
+              case _MissingProductInfo.numericSize:
+                return !product.hasNumericSize;
+            }
+          });
+      final matchesStock = !_outOfStockOnly || product.totalStock <= 0;
+      final matchesDiscount = switch (_discountFilter) {
+        _DiscountFilter.all => true,
+        _DiscountFilter.discounted => product.hasDiscount,
+        _DiscountFilter.noDiscount => !product.hasDiscount,
+      };
+      return matchesSearch &&
+          matchesMissingInfo &&
+          matchesStock &&
+          matchesDiscount;
     }).toList();
+  }
+
+  void _applyFilters() {
+    _products = _filterProducts(_allProducts, _searchQuery);
+  }
+
+  int get _activeFilterCount =>
+      _missingInfoFilters.length +
+      (_outOfStockOnly ? 1 : 0) +
+      (_discountFilter == _DiscountFilter.all ? 0 : 1);
+
+  Future<void> _showMissingInfoFilters() async {
+    var minimumImageCount = _minimumImageCount;
+    var outOfStockOnly = _outOfStockOnly;
+    var discountFilter = _discountFilter;
+    final selection = await showDialog<_ProductsFilterSelection>(
+      context: context,
+      builder: (dialogContext) {
+        final selected = Set<_MissingProductInfo>.from(_missingInfoFilters);
+
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: const Text('تصفية المنتجات'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      'تظهر المنتجات المطابقة لكل مجموعة محددة.',
+                    ),
+                    const SizedBox(height: 8),
+                    _buildMissingInfoCheckbox(
+                      title: 'الوصف الناقص',
+                      value: _MissingProductInfo.description,
+                      selected: selected,
+                      setDialogState: setDialogState,
+                    ),
+                    _buildMissingInfoCheckbox(
+                      title: 'الصور',
+                      value: _MissingProductInfo.images,
+                      selected: selected,
+                      setDialogState: setDialogState,
+                    ),
+                    _buildMissingInfoCheckbox(
+                      title: 'القيمة الرقمية (الأشهر أو السنتيمتر)',
+                      value: _MissingProductInfo.numericSize,
+                      selected: selected,
+                      setDialogState: setDialogState,
+                    ),
+                    if (selected.contains(_MissingProductInfo.images))
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text('الحد الأدنى لعدد الصور'),
+                          DropdownButton<int>(
+                            key: const ValueKey('minimum-image-count'),
+                            value: minimumImageCount,
+                            items: List.generate(
+                              4,
+                              (index) => DropdownMenuItem(
+                                value: index + 1,
+                                child: Text('${index + 1}'),
+                              ),
+                            ),
+                            onChanged: (value) {
+                              if (value == null) return;
+                              setDialogState(() {
+                                minimumImageCount = value;
+                              });
+                            },
+                          ),
+                        ],
+                      ),
+                    const Divider(),
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('منتهية من المخزون'),
+                      value: outOfStockOnly,
+                      onChanged: (checked) {
+                        setDialogState(() {
+                          outOfStockOnly = checked ?? false;
+                        });
+                      },
+                    ),
+                    const Divider(),
+                    RadioListTile<_DiscountFilter>(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('كل المنتجات'),
+                      value: _DiscountFilter.all,
+                      groupValue: discountFilter,
+                      onChanged: (value) {
+                        if (value == null) return;
+                        setDialogState(() {
+                          discountFilter = value;
+                        });
+                      },
+                    ),
+                    RadioListTile<_DiscountFilter>(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('عليها خصم'),
+                      value: _DiscountFilter.discounted,
+                      groupValue: discountFilter,
+                      onChanged: (value) {
+                        if (value == null) return;
+                        setDialogState(() {
+                          discountFilter = value;
+                        });
+                      },
+                    ),
+                    RadioListTile<_DiscountFilter>(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('بدون خصم'),
+                      value: _DiscountFilter.noDiscount,
+                      groupValue: discountFilter,
+                      onChanged: (value) {
+                        if (value == null) return;
+                        setDialogState(() {
+                          discountFilter = value;
+                        });
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(
+                    dialogContext,
+                    _ProductsFilterSelection(
+                      missingInfo: {},
+                      minimumImageCount: _minimumImageCount,
+                      outOfStockOnly: false,
+                      discountFilter: _DiscountFilter.all,
+                    ),
+                  ),
+                  child: const Text('إزالة التصفية'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(
+                    dialogContext,
+                    _ProductsFilterSelection(
+                      missingInfo: selected,
+                      minimumImageCount: minimumImageCount,
+                      outOfStockOnly: outOfStockOnly,
+                      discountFilter: discountFilter,
+                    ),
+                  ),
+                  child: const Text('تطبيق'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    if (selection != null && mounted) {
+      setState(() {
+        _missingInfoFilters = selection.missingInfo;
+        _minimumImageCount = selection.minimumImageCount;
+        _outOfStockOnly = selection.outOfStockOnly;
+        _discountFilter = selection.discountFilter;
+        _applyFilters();
+      });
+    }
+  }
+
+  Widget _buildMissingInfoCheckbox({
+    required String title,
+    required _MissingProductInfo value,
+    required Set<_MissingProductInfo> selected,
+    required StateSetter setDialogState,
+  }) {
+    return CheckboxListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(title),
+      value: selected.contains(value),
+      onChanged: (checked) {
+        setDialogState(() {
+          if (checked == true) {
+            selected.add(value);
+          } else {
+            selected.remove(value);
+          }
+        });
+      },
+    );
   }
 
   Future<void> _loadProducts() async {
@@ -75,7 +313,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
       if (mounted) {
         setState(() {
           _allProducts = prods;
-          _products = _filterProducts(_allProducts, _searchQuery);
+          _applyFilters();
           _isLoading = false;
         });
       }
@@ -237,6 +475,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
             ),
           ),
           const SizedBox(width: 10),
+          _buildMissingInfoFilterButton(),
+          const SizedBox(width: 10),
           _buildActionButton(
             label: 'المخزون',
             icon: Icons.inventory_2_outlined,
@@ -261,6 +501,57 @@ class _ProductsScreenState extends State<ProductsScreen> {
             onPressed: _openPurchaseScreen,
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildMissingInfoFilterButton() {
+    return Tooltip(
+      message: 'تصفية النواقص',
+      child: Material(
+        color: _activeFilterCount == 0
+            ? AnamelColors.ivory
+            : AnamelColors.sage.withValues(alpha: 0.25),
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: _showMissingInfoFilters,
+          child: SizedBox(
+            width: 45,
+            height: 45,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                const Icon(
+                  Icons.filter_alt_outlined,
+                  color: AnamelColors.brown,
+                ),
+                if (_activeFilterCount > 0)
+                  Positioned(
+                    top: 3,
+                    right: 3,
+                    child: Container(
+                      width: 17,
+                      height: 17,
+                      alignment: Alignment.center,
+                      decoration: const BoxDecoration(
+                        color: AnamelColors.sageDark,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Text(
+                        '$_activeFilterCount',
+                        style: const TextStyle(
+                          color: AnamelColors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -348,6 +639,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
   Widget _buildEmptyState() {
     final hasSearchQuery = _searchQuery.isNotEmpty;
+    final hasActiveFilters = hasSearchQuery || _activeFilterCount > 0;
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -366,7 +658,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
           ),
           const SizedBox(height: 15),
           Text(
-            hasSearchQuery ? 'لا توجد نتائج مطابقة' : 'لا توجد منتجات بعد',
+            hasActiveFilters ? 'لا توجد نتائج مطابقة' : 'لا توجد منتجات بعد',
             style: TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.w800,
@@ -375,14 +667,14 @@ class _ProductsScreenState extends State<ProductsScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            hasSearchQuery
-                ? 'جرّب البحث باسم منتج أو باركود آخر.'
+            hasActiveFilters
+                ? 'جرّب تعديل البحث أو خيارات تصفية النواقص.'
                 : 'ابدأ بإضافة أول منتج إلى متجرك.',
             style: TextStyle(
               color: AnamelColors.brown,
             ),
           ),
-          if (!hasSearchQuery) ...[
+          if (!hasActiveFilters) ...[
             const SizedBox(height: 18),
             _buildActionButton(
               label: 'شراء بضاعة / إضافة منتجات',

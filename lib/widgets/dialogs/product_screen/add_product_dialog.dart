@@ -160,6 +160,7 @@ class _AddProductDialogState extends State<AddProductDialog> {
   final _productDao = ProductDao();
 
   final _nameController = TextEditingController();
+  final _descriptionController = TextEditingController();
   final _barcodeController = TextEditingController();
   final List<String> _imagePaths = [];
 
@@ -186,6 +187,7 @@ class _AddProductDialogState extends State<AddProductDialog> {
       final p = widget.initialProduct!;
 
       _nameController.text = p.name;
+      _descriptionController.text = p.description;
       _barcodeController.text = p.barcode;
 
       _imagePaths.clear();
@@ -224,17 +226,15 @@ class _AddProductDialogState extends State<AddProductDialog> {
                 .toList(),
             isExpanded: false,
             sizeType: v.sizeType,
-            valueFrom: v.valueFrom != null
-                ? _formatSizeValue(v.valueFrom!)
-                : '',
-            valueTo: v.valueTo != null
-                ? _formatSizeValue(v.valueTo!)
-                : '',
+            valueFrom:
+                v.valueFrom != null ? _formatSizeValue(v.valueFrom!) : '',
+            valueTo: v.valueTo != null ? _formatSizeValue(v.valueTo!) : '',
           ),
         );
       }
     } else if (widget.copyFromProduct != null) {
       final product = widget.copyFromProduct!;
+      _descriptionController.text = product.description;
       _selectedCategoryIds.addAll(product.categoryIDs);
       for (final variant in product.variants) {
         _variants.add(
@@ -668,8 +668,8 @@ class _AddProductDialogState extends State<AddProductDialog> {
       if (discountText.isNotEmpty) {
         final discountPrice = double.tryParse(discountText);
         if (discountPrice == null || discountPrice < 0) {
-          setState(() =>
-              _errorMessage = 'يرجى إدخال سعر خصم صحيح للمقاس "$age".');
+          setState(
+              () => _errorMessage = 'يرجى إدخال سعر خصم صحيح للمقاس "$age".');
           return;
         }
         if (discountPrice >= salePrice) {
@@ -775,6 +775,7 @@ class _AddProductDialogState extends State<AddProductDialog> {
       final product = Product(
         id: _isEditMode ? widget.initialProduct!.id : 0,
         name: name,
+        description: _descriptionController.text.trim(),
         barcode: barcode,
         categoryIDs: _selectedCategoryIds.toList(),
         image1: _imagePaths.isNotEmpty ? _imagePaths[0] : '',
@@ -821,6 +822,7 @@ class _AddProductDialogState extends State<AddProductDialog> {
   @override
   void dispose() {
     _nameController.dispose();
+    _descriptionController.dispose();
     _barcodeController.dispose();
     _suggestedAgesScrollController.dispose();
     for (final variant in _variants) {
@@ -1089,6 +1091,56 @@ class _AddProductDialogState extends State<AddProductDialog> {
                       controller: _nameController,
                       hint: 'مثال: بدلة قطنية مطرزة، فستان وردي صيفي...',
                       icon: Icons.shopping_bag_outlined,
+                    ),
+                    const SizedBox(height: 14),
+                    _buildFieldLabel('وصف المنتج'),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: _descriptionController,
+                      minLines: 3,
+                      maxLines: 4,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AnamelColors.brown,
+                      ),
+                      decoration: InputDecoration(
+                        hintText: 'أدخل وصفاً مختصراً للمنتج...',
+                        hintStyle: const TextStyle(
+                          color: AnamelColors.brown,
+                          fontSize: 12,
+                        ),
+                        prefixIcon: const Padding(
+                          padding: EdgeInsets.only(bottom: 48),
+                          child: Icon(
+                            Icons.description_outlined,
+                            color: AnamelColors.sageDark,
+                            size: 20,
+                          ),
+                        ),
+                        filled: true,
+                        fillColor: AnamelColors.white,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(13),
+                          borderSide: BorderSide.none,
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(13),
+                          borderSide: const BorderSide(
+                            color: AnamelColors.border,
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(13),
+                          borderSide: const BorderSide(
+                            color: AnamelColors.sageDark,
+                            width: 1.5,
+                          ),
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 14),
                     Row(
@@ -1893,8 +1945,7 @@ class _AddProductDialogState extends State<AddProductDialog> {
               ),
               const SizedBox(width: 6),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
                   color: AnamelColors.sage.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(6),
@@ -1926,8 +1977,7 @@ class _AddProductDialogState extends State<AddProductDialog> {
                   icon: const Icon(Icons.close_rounded, size: 15),
                   label: const Text(
                     'إلغاء',
-                    style:
-                        TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
                   ),
                 ),
             ],
@@ -1969,8 +2019,8 @@ class _AddProductDialogState extends State<AddProductDialog> {
             Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 10, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
                     color: AnamelColors.sageDark.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(8),
@@ -2125,8 +2175,7 @@ class _AddProductDialogState extends State<AddProductDialog> {
   }) {
     return TextField(
       controller: controller,
-      keyboardType:
-          const TextInputType.numberWithOptions(decimal: true),
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
       inputFormatters: [
         FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
       ],
@@ -2138,8 +2187,7 @@ class _AddProductDialogState extends State<AddProductDialog> {
       ),
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle:
-            const TextStyle(fontSize: 12, color: AnamelColors.brown),
+        hintStyle: const TextStyle(fontSize: 12, color: AnamelColors.brown),
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
         isDense: true,
@@ -2173,8 +2221,9 @@ class _AddProductDialogState extends State<AddProductDialog> {
 
     return ActionChip(
       label: Text(label),
-      backgroundColor:
-          isSelected ? AnamelColors.sage.withValues(alpha: 0.2) : AnamelColors.white,
+      backgroundColor: isSelected
+          ? AnamelColors.sage.withValues(alpha: 0.2)
+          : AnamelColors.white,
       side: BorderSide(
         color: isSelected ? AnamelColors.sageDark : AnamelColors.border,
       ),

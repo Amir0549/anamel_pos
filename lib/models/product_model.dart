@@ -29,6 +29,7 @@ enum VariantSizeType {
 class Product {
   final int id;
   final String name;
+  final String description;
   final String barcode;
   final List<int> categoryIDs;
   final String image1;
@@ -40,6 +41,7 @@ class Product {
   const Product({
     required this.id,
     required this.name,
+    this.description = '',
     this.barcode = '',
     required this.categoryIDs,
     required this.image1,
@@ -51,6 +53,18 @@ class Product {
 
   int get totalStock =>
       variants.fold(0, (total, variant) => total + variant.totalStock);
+
+  bool get hasDescription => description.trim().isNotEmpty;
+
+  int get imageCount => [image1, image2, image3, image4]
+      .where((image) => image.trim().isNotEmpty)
+      .length;
+
+  bool get hasImages => imageCount > 0;
+
+  bool get hasNumericSize =>
+      variants.isNotEmpty &&
+      variants.every((variant) => variant.hasConfiguredSize);
 
   double get salePrice {
     if (variants.isEmpty) return 0.0;
@@ -83,6 +97,7 @@ class Product {
   Product copyWith({
     int? id,
     String? name,
+    String? description,
     String? barcode,
     List<int>? categoryIDs,
     String? image1,
@@ -94,6 +109,7 @@ class Product {
     return Product(
       id: id ?? this.id,
       name: name ?? this.name,
+      description: description ?? this.description,
       barcode: barcode ?? this.barcode,
       categoryIDs: categoryIDs ?? this.categoryIDs,
       image1: image1 ?? this.image1,

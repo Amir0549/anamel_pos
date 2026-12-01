@@ -142,4 +142,54 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1-2 سنة'), findsNothing);
   });
+
+  testWidgets(
+      'InventoryScreen calculates expected profit using discounted prices',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final discountedProduct = Product(
+      id: 3,
+      name: 'منتج مخفض',
+      categoryIDs: [1],
+      image1: '',
+      image2: '',
+      image3: '',
+      image4: '',
+      variants: [
+        const ProductVariant(
+          id: 301,
+          age: 'مقاس واحد',
+          salePrice: 1000,
+          discountPrice: 800,
+          purchasePrice: 500,
+          colors: [
+            ColorStock(
+              id: 5,
+              colorName: 'أحمر',
+              colorValue: 0xFFFF0000,
+              stock: 2,
+            ),
+          ],
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: InventoryScreen(initialProducts: [discountedProduct]),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('+600 دج'), findsWidgets);
+    expect(find.text('هامش الربح المتوقع: 37.5%'), findsOneWidget);
+
+    await tester.tap(find.text('قائمة الأسعار'));
+    await tester.pumpAndSettle();
+    expect(find.text('800 دج'), findsOneWidget);
+    expect(find.text('1,600 دج'), findsWidgets);
+  });
 }
